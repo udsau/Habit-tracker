@@ -47,5 +47,23 @@ export function useAccount() {
     return newAccount
   }, [])
 
-  return { account, createAccount }
+  const updateAccountName = useCallback((newName) => {
+    const trimmed = (newName || '').trim()
+    if (!trimmed) return null
+
+    setAccount((prev) => {
+      if (!prev) return prev
+      const updated = { ...prev, name: trimmed }
+      try {
+        localStorage.setItem(ACCOUNT_KEY, JSON.stringify(updated))
+      } catch {
+        // storage quota exceeded or unavailable
+      }
+      return updated
+    })
+
+    return trimmed
+  }, [])
+
+  return { account, createAccount, updateAccountName }
 }

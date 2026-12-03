@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Home, BarChart2, Settings } from 'lucide-react'
 
 const navItems = [
@@ -6,24 +7,24 @@ const navItems = [
   { id: 'settings',  icon: Settings,  label: 'Settings' },
 ]
 
-function NavButton({ icon: Icon, label, active, onClick }) {
+const NavButton = memo(function NavButton({ icon: Icon, label, active, onClick }) {
   return (
     <button
       onClick={onClick}
       title={label}
       className={`
-        p-3 rounded-xl transition-colors duration-150
+        p-3 rounded-xl transition-transform duration-150 ease-out active:scale-95 cursor-pointer
         ${active
-          ? 'bg-accent text-white'
-          : 'text-muted hover:bg-accent/20 hover:text-accent'}
+          ? 'btn-3d-accent text-on-accent scale-[1.03]'
+          : 'text-[var(--color-text-muted)] hover:bg-[var(--color-primary-soft)]/35 hover:text-[var(--color-text-main)]'}
       `}
     >
       <Icon size={22} strokeWidth={2} />
     </button>
   )
-}
+})
 
-export default function Sidebar({ activePage, setActivePage }) {
+function Sidebar({ activePage, setActivePage }) {
   return (
     <>
       {/* Desktop Vertical Sidebar (hidden on mobile, visible on md+) */}
@@ -31,8 +32,7 @@ export default function Sidebar({ activePage, setActivePage }) {
         hidden md:flex
         fixed left-4 top-4 bottom-4 z-20
         w-16 flex-col items-center
-        bg-surface rounded-2xl py-6 gap-2
-        shadow-lg
+        card-3d rounded-2xl py-6 gap-2
       ">
         <nav className="flex flex-col items-center gap-1 flex-1">
           {navItems.map(({ id, icon, label }) => (
@@ -47,15 +47,14 @@ export default function Sidebar({ activePage, setActivePage }) {
         </nav>
       </aside>
 
-      {/* Mobile Bottom Navigation Bar (visible on <md, hidden on md+) */}
+      {/* Mobile Bottom Navigation Bar (solid surface — no live backdrop-blur during scroll) */}
       <nav className="
         md:hidden
         fixed bottom-0 left-0 right-0 z-30
-        bg-surface/95 backdrop-blur-lg
-        border-t border-white/10
+        bg-[var(--color-surface)] border-t border-[var(--color-border)]
+        shadow-[0_-4px_12px_rgba(0,0,0,0.12)]
         px-6 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]
         flex items-center justify-around
-        shadow-2xl
       ">
         {navItems.map(({ id, icon, label }) => (
           <NavButton
@@ -70,3 +69,5 @@ export default function Sidebar({ activePage, setActivePage }) {
     </>
   )
 }
+
+export default memo(Sidebar)

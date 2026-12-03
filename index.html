@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%238b6fe0'/><path d='M8.5 16.5l5 5 10-10' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23C15B1C'/><path d='M8.5 16.5l5 5 10-10' stroke='%23ffffff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/></svg>" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Habit Tracker</title>
     <!-- Google Fonts: Inter -->
@@ -12,6 +12,18 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      try {
+        var scheme = localStorage.getItem('habitTrackerColorScheme');
+        if (scheme !== 'golden' && scheme !== 'rose') scheme = 'golden';
+        var mode = localStorage.getItem('habitTrackerMode');
+        if (mode !== 'light' && mode !== 'dark') {
+          var legacy = localStorage.getItem('habitTrackerTheme');
+          mode = legacy === 'dark' ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', scheme + '-' + mode);
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

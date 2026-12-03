@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
-import { ChevronLeft, ChevronRight, History } from 'lucide-react'
-import { useHabits, emptyDays } from '../hooks/useHabits'
+import { useState, useEffect, useMemo, useCallback } from 'react'
+import { ChevronLeft, ChevronRight, History, Target, Flame, CheckCircle2 } from 'lucide-react'
+import { emptyDays } from '../hooks/useHabits'
 import { useWeekHistory } from '../hooks/useWeekHistory'
 import { getToday } from '../utils/devClock'
 import {
@@ -11,36 +11,46 @@ import {
   formatWeekRangeForDates,
   getOverallProgress,
   getCompletedToday,
+  getOverallDayStreaks,
 } from '../utils/habitMath'
 import StatsCard from './StatsCard'
 import ProgressDonut from './ProgressDonut'
 import HabitTable from './HabitTable'
 
 export default function Dashboard({ account, habitsData }) {
-  const fallbackHabits = useHabits()
   const {
-    habits,
+    habits = [],
     toggleDay,
     addHabit,
     deleteHabit,
     updateHabitGoal,
     reorderHabits,
     activeWeekStart,
-  } = habitsData || fallbackHabits
+  } = habitsData || {}
 
-  const { getWeekByStart } = useWeekHistory()
+  const { history, getWeekByStart } = useWeekHistory()
 
   const accountCreatedAt = account?.createdAt || null
   const userName         = account?.name || 'friend'
 
+  // Reference date memoized once per mount / day
+  const activeReferenceDate = useMemo(() => getToday(), [])
+  const todayISO = toISODate(activeReferenceDate)
+
   // The active week Monday ISO (advances when real rollover occurs)
-  const currentActiveMondayISO =
-    activeWeekStart || toISODate(getMondayOf(getToday()))
+  const currentActiveMondayISO = useMemo(
+    () => activeWeekStart || toISODate(getMondayOf(activeReferenceDate)),
+    [activeWeekStart, activeReferenceDate]
+  )
 
   // Account creation week Monday ISO (earliest boundary allowed)
-  const accountMondayISO = accountCreatedAt
-    ? toISODate(getMondayOf(accountCreatedAt + 'T00:00:00'))
-    : currentActiveMondayISO
+  const accountMondayISO = useMemo(
+    () =>
+      accountCreatedAt
+        ? toISODate(getMondayOf(accountCreatedAt + 'T00:00:00'))
+        : currentActiveMondayISO,
+    [accountCreatedAt, currentActiveMondayISO]
+  )
 
   // Currently viewed week (defaults to the active week)
   const [selectedMondayISO, setSelectedMondayISO] = useState(currentActiveMondayISO)
@@ -54,13 +64,16 @@ export default function Dashboard({ account, habitsData }) {
   const isReadOnly    = !isCurrentWeek
 
   // Calculate previous and next week Monday dates for navigation
-  const prevMondayDate = midnight(selectedMondayISO + 'T00:00:00')
-  prevMondayDate.setDate(prevMondayDate.getDate() - 7)
-  const prevMondayISO = toISODate(prevMondayDate)
-
-  const nextMondayDate = midnight(selectedMondayISO + 'T00:00:00')
-  nextMondayDate.setDate(nextMondayDate.getDate() + 7)
-  const nextMondayISO = toISODate(nextMondayDate)
+  const { prevMondayISO, nextMondayISO } = useMemo(() => {
+    const prevDate = midnight(selectedMondayISO + 'T00:00:00')
+    prevDate.setDate(prevDate.getDate() - 7)
+    const nextDate = midnight(selectedMondayISO + 'T00:00:00')
+    nextDate.setDate(nextDate.getDate() + 7)
+    return {
+      prevMondayISO: toISODate(prevDate),
+      nextMondayISO: toISODate(nextDate),
+    }
+  }, [selectedMondayISO])
 
   // Navigation guards:
   // Cannot go before account creation week
@@ -71,70 +84,97 @@ export default function Dashboard({ account, habitsData }) {
   // Cannot navigate forward beyond the active current week
   const canGoForward = selectedMondayISO < currentActiveMondayISO
 
-  function handlePrevWeek() {
+  const handlePrevWeek = useCallback(() => {
     if (canGoBack) setSelectedMondayISO(prevMondayISO)
-  }
+  }, [canGoBack, prevMondayISO])
 
-  function handleNextWeek() {
+  const handleNextWeek = useCallback(() => {
     if (canGoForward) setSelectedMondayISO(nextMondayISO)
-  }
+  }, [canGoForward, nextMondayISO])
 
-  function handleCurrentWeek() {
+  const handleCurrentWeek = useCallback(() => {
     setSelectedMondayISO(currentActiveMondayISO)
-  }
+  }, [currentActiveMondayISO])
 
-  // Week dates for the currently selected week
-  const viewedMondayDate = midnight(selectedMondayISO + 'T00:00:00')
-  const weekDates = getEffectiveWeekDatesForMonday(viewedMondayDate, accountCreatedAt)
-  const weekRange = formatWeekRangeForDates(weekDates.map(w => w.date))
+  // Week dates for the currently selected week (memoized for stable child props)
+  const weekDates = useMemo(() => {
+    const viewedMondayDate = midnight(selectedMondayISO + 'T00:00:00')
+    return getEffectiveWeekDatesForMonday(viewedMondayDate, accountCreatedAt)
+  }, [selectedMondayISO, accountCreatedAt])
+
+  const weekRange = useMemo(
+    () => formatWeekRangeForDates(weekDates.map(w => w.date)),
+    [weekDates]
+  )
 
   // Determine which habits to display
-  let displayedHabits = habits
-  if (isReadOnly) {
+  const displayedHabits = useMemo(() => {
+    if (!isReadOnly) return habits
     const historicalEntry = getWeekByStart(selectedMondayISO)
-    displayedHabits = historicalEntry?.habits || habits.map(h => ({
+    return historicalEntry?.habits || habits.map(h => ({
       ...h,
       completedDays: emptyDays(),
     }))
-  }
+  }, [isReadOnly, habits, getWeekByStart, selectedMondayISO])
 
-  const overallPercent = getOverallProgress(displayedHabits, weekDates, accountCreatedAt)
-  const completedToday = getCompletedToday(habits)
+  const overallPercent = useMemo(
+    () => getOverallProgress(displayedHabits, weekDates, accountCreatedAt),
+    [displayedHabits, weekDates, accountCreatedAt]
+  )
 
-  // Reference date for toggling days in active week is getToday()
-  const activeReferenceDate = getToday()
+  const completedToday = useMemo(
+    () => getCompletedToday(habits),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [habits, todayISO]
+  )
+
+  const { currentStreak, bestStreak } = useMemo(
+    () =>
+      getOverallDayStreaks(
+        history,
+        habits,
+        currentActiveMondayISO,
+        accountCreatedAt,
+        activeReferenceDate
+      ),
+    [history, habits, currentActiveMondayISO, accountCreatedAt, activeReferenceDate]
+  )
 
   // Total check-ins for past week view
-  const totalCheckedIn = displayedHabits.reduce(
-    (sum, h) => sum + Object.values(h.completedDays).filter(Boolean).length,
-    0
+  const totalCheckedIn = useMemo(
+    () =>
+      displayedHabits.reduce(
+        (sum, h) => sum + Object.values(h.completedDays).filter(Boolean).length,
+        0
+      ),
+    [displayedHabits]
   )
 
   return (
-    <main className="flex flex-col gap-6 p-4 sm:p-6 w-full min-h-screen max-w-5xl">
+    <main className="flex flex-col gap-6 p-4 sm:p-6 w-full min-h-screen max-w-6xl mx-auto">
 
       {/* ── Page heading + Week Navigation ──────────────── */}
       <div>
-        <p className="text-muted text-sm mb-1">Welcome, {userName}.</p>
-        <h1 className="text-2xl sm:text-4xl font-bold text-white tracking-tight">Habit Tracker</h1>
+        <p className="text-[var(--color-text-muted)] text-base sm:text-lg font-medium mb-1">Welcome, {userName}.</p>
+        <h1 className="text-2xl sm:text-4xl font-bold text-[var(--color-text-main)] tracking-tight heading-shadow">Habit Tracker</h1>
 
         {/* Date range with week navigator arrows */}
         <div className="flex items-center gap-3 mt-2 flex-wrap">
-          <div className="flex items-center gap-1.5 bg-surface/90 border border-white/5 rounded-xl px-2.5 py-1.5 shadow-sm">
+          <div className="pill-3d flex items-center gap-1.5 rounded-xl px-2.5 py-1.5">
             <button
               onClick={handlePrevWeek}
               disabled={!canGoBack}
               title={canGoBack ? 'Previous week' : 'No earlier week available'}
               className={`p-1 rounded-lg transition-colors ${
                 canGoBack
-                  ? 'text-muted hover:text-white hover:bg-white/10 cursor-pointer'
-                  : 'text-muted/20 cursor-not-allowed'
+                  ? 'text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-primary-soft)]/35 cursor-pointer'
+                  : 'text-[var(--color-text-muted)] opacity-35 cursor-not-allowed'
               }`}
             >
               <ChevronLeft size={16} strokeWidth={2.5} />
             </button>
 
-            <span className="text-white text-xs font-semibold px-2 select-none tracking-wide">
+            <span className="text-[var(--color-text-main)] text-xs font-semibold px-2 select-none tracking-wide">
               {weekRange}
             </span>
 
@@ -144,8 +184,8 @@ export default function Dashboard({ account, habitsData }) {
               title={canGoForward ? 'Next week' : 'Already at current week'}
               className={`p-1 rounded-lg transition-colors ${
                 canGoForward
-                  ? 'text-muted hover:text-white hover:bg-white/10 cursor-pointer'
-                  : 'text-muted/20 cursor-not-allowed'
+                  ? 'text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] hover:bg-[var(--color-primary-soft)]/35 cursor-pointer'
+                  : 'text-[var(--color-text-muted)] opacity-35 cursor-not-allowed'
               }`}
             >
               <ChevronRight size={16} strokeWidth={2.5} />
@@ -155,13 +195,13 @@ export default function Dashboard({ account, habitsData }) {
           {/* Past week indicator & jump-back link */}
           {!isCurrentWeek && (
             <div className="flex items-center gap-2.5 text-xs animate-fadeIn">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent font-medium">
-                <History size={13} strokeWidth={2} />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--color-primary-soft)]/45 border border-[var(--color-border)] text-[var(--color-primary)] font-semibold">
+                <History size={13} strokeWidth={2} className="text-[var(--color-primary)]" />
                 Viewing past week — read only
               </span>
               <button
                 onClick={handleCurrentWeek}
-                className="text-muted hover:text-accent font-medium underline underline-offset-2 transition-colors cursor-pointer"
+                className="text-[var(--color-text-muted)] hover:text-[var(--color-primary)] font-medium underline underline-offset-2 transition-colors cursor-pointer"
               >
                 Back to current week
               </button>
@@ -170,23 +210,7 @@ export default function Dashboard({ account, habitsData }) {
         </div>
       </div>
 
-      {/* ── Stats row ────────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatsCard label="Total Habits" value={displayedHabits.length} />
-        <StatsCard
-          label={isCurrentWeek ? 'Weekly Average' : 'Week Score'}
-          value={`${overallPercent}%`}
-        />
-        <StatsCard
-          label={isCurrentWeek ? 'Completed Today' : 'Total Check-ins'}
-          value={isCurrentWeek ? `${completedToday} / ${habits.length}` : `${totalCheckedIn} done`}
-        />
-        <div className="bg-surface rounded-2xl p-5 border border-white/5 flex items-center justify-center shadow-lg min-h-[140px]">
-          <ProgressDonut percent={overallPercent} size={120} />
-        </div>
-      </div>
-
-      {/* ── Habit table ──────────────────────────────────── */}
+      {/* ── Habit table (primary check-in card first) ────── */}
       <HabitTable
         habits={displayedHabits}
         onToggleDay={isReadOnly ? undefined : toggleDay}
@@ -199,6 +223,31 @@ export default function Dashboard({ account, habitsData }) {
         weekDates={weekDates}
         isReadOnly={isReadOnly}
       />
+
+      {/* ── Stats row (below the habit section) ──────────── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <StatsCard
+          label="Total Habits"
+          value={displayedHabits.length}
+          icon={Target}
+          subtitle={displayedHabits.length === 1 ? '1 habit tracked' : `${displayedHabits.length} habits tracked`}
+        />
+        <StatsCard
+          label="Current Streak"
+          value={`${currentStreak} ${currentStreak === 1 ? 'Day' : 'Days'}`}
+          icon={Flame}
+          subtitle={`Best: ${bestStreak} ${bestStreak === 1 ? 'day' : 'days'}`}
+        />
+        <StatsCard
+          label={isCurrentWeek ? 'Completed Today' : 'Total Check-ins'}
+          value={isCurrentWeek ? `${completedToday} / ${habits.length}` : `${totalCheckedIn} done`}
+          icon={CheckCircle2}
+          subtitle={isCurrentWeek ? 'Checked off for today' : 'Total completions this week'}
+        />
+        <div className="card-3d card-3d-hover rounded-2xl p-4 sm:p-5 flex items-center justify-center min-h-[124px] sm:min-h-[140px]">
+          <ProgressDonut percent={overallPercent} size={112} />
+        </div>
+      </div>
 
     </main>
   )

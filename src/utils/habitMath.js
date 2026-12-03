@@ -195,3 +195,91 @@ export function getWeekRangeLabel() {
   const dates = getCurrentWeekDates()
   return formatWeekRangeForDates(dates)
 }
+
+/**
+ * Computes overall consecutive-day streaks across saved week history and current habits.
+ * A day counts as active if at least one habit was completed on that date.
+ * Returns { currentStreak, bestStreak }.
+ */
+export function getOverallDayStreaks(
+  history = [],
+  currentHabits = [],
+  activeWeekStart = null,
+  accountCreatedAt = null,
+  referenceDate = null
+) {
+  const today = referenceDate ? midnight(referenceDate) : midnight(getToday())
+  const yesterday = new Date(today)
+  yesterday.setDate(today.getDate() - 1)
+
+  const weekMap = {}
+  if (Array.isArray(history)) {
+    for (const item of history) {
+      if (item && item.weekStart) weekMap[item.weekStart] = item.habits || []
+    }
+  } else if (history && typeof history === 'object') {
+    for (const [k, item] of Object.entries(history)) {
+      weekMap[k] = item?.habits || []
+    }
+  }
+
+  const activeMondayISO = activeWeekStart || toISODate(getMondayOf(today))
+  weekMap[activeMondayISO] = currentHabits || []
+
+  const weekStarts = Object.keys(weekMap).sort()
+  if (weekStarts.length === 0) {
+    return { currentStreak: 0, bestStreak: 0 }
+  }
+
+  let startDate = midnight(weekStarts[0] + 'T00:00:00')
+  const accountStart = parseAccountDate(accountCreatedAt)
+  if (accountStart && accountStart > startDate) {
+    startDate = accountStart
+  }
+  if (startDate > today) {
+    return { currentStreak: 0, bestStreak: 0 }
+  }
+
+  let bestStreak = 0
+  let running = 0
+  let streakEndingYesterday = 0
+  let yesterdayActive = false
+  let todayActive = false
+
+  const cursor = new Date(startDate)
+  while (cursor <= today) {
+    const mondayISO = toISODate(getMondayOf(cursor))
+    const jsDay = cursor.getDay()
+    const mondayIdx = jsDay === 0 ? 6 : jsDay - 1
+    const dayKey = DAY_KEYS[mondayIdx]
+
+    const weekHabits = weekMap[mondayISO]
+    const isActiveDay =
+      Array.isArray(weekHabits) &&
+      weekHabits.some((h) => Boolean(h.completedDays?.[dayKey]))
+
+    if (isActiveDay) {
+      running += 1
+      if (running > bestStreak) bestStreak = running
+    } else {
+      running = 0
+    }
+
+    if (cursor.getTime() === yesterday.getTime()) {
+      yesterdayActive = isActiveDay
+      streakEndingYesterday = running
+    } else if (cursor.getTime() === today.getTime()) {
+      todayActive = isActiveDay
+    }
+
+    cursor.setDate(cursor.getDate() + 1)
+  }
+
+  const currentStreak = todayActive
+    ? running
+    : yesterdayActive
+      ? streakEndingYesterday
+      : 0
+
+  return { currentStreak, bestStreak }
+}

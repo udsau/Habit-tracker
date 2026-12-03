@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { getMondayOf, toISODate, midnight } from '../utils/habitMath'
 import { getToday } from '../utils/devClock'
 
@@ -113,7 +113,7 @@ function initializeHabitsWithRollover() {
 
 export function useHabits() {
   const [habits, setHabits] = useState(() => initializeHabitsWithRollover())
-  const [activeWeekStart, setActiveWeekStart] = useState(() => {
+  const [activeWeekStart] = useState(() => {
     try {
       return localStorage.getItem(LAST_WEEK_KEY) || toISODate(getMondayOf(getToday()))
     } catch {
@@ -130,7 +130,7 @@ export function useHabits() {
     }
   }, [habits])
 
-  function toggleDay(habitId, day) {
+  const toggleDay = useCallback((habitId, day) => {
     setHabits(prev =>
       prev.map(h =>
         h.id === habitId
@@ -138,38 +138,119 @@ export function useHabits() {
           : h
       )
     )
-  }
+  }, [])
 
-  function addHabit(name, goal) {
+  const addHabit = useCallback((name, goal) => {
     const trimmed = name.trim()
     if (!trimmed) return
     const id = Date.now().toString()
     setHabits(prev => [...prev, makeHabit(id, trimmed, Math.min(7, Math.max(1, Number(goal) || 7)))])
-  }
+  }, [])
 
-  function deleteHabit(habitId) {
+  const deleteHabit = useCallback((habitId) => {
     setHabits(prev => prev.filter(h => h.id !== habitId))
-  }
+  }, [])
 
-  function updateHabitGoal(habitId, newGoal) {
+  const updateHabitGoal = useCallback((habitId, newGoal) => {
     const parsed = Math.min(7, Math.max(1, Number(newGoal) || 7))
     setHabits(prev =>
       prev.map(h => (h.id === habitId ? { ...h, goal: parsed } : h))
     )
-  }
+  }, [])
 
   /** Replaces the entire habits array with a new order (from dnd-kit's arrayMove). */
-  function reorderHabits(newOrderArray) {
+  const reorderHabits = useCallback((newOrderArray) => {
     setHabits(newOrderArray)
-  }
+  }, [])
 
-  return {
+  /**
+   * Applies pending habit toggles queued from the Android home screen widget.
+   * Updates current-week habits in state or archived week snapshots if rollover occurred.
+   */
+  const applyWidgetToggles = useCallback((toggles) => {
+    if (!Array.isArray(toggles) || toggles.length === 0) return
+
+    const activeEndDate = midnight(activeWeekStart + 'T00:00:00')
+    activeEndDate.setDate(activeEndDate.getDate() + 6)
+    const activeWeekEnd = toISODate(activeEndDate)
+
+    const currentWeekToggles = []
+    const archivedToggles = []
+
+    for (const toggle of toggles) {
+      if (!toggle || !toggle.habitId || !toggle.dayKey) continue
+      const d = toggle.dateISO
+      if (!d || (d >= activeWeekStart && d <= activeWeekEnd)) {
+        currentWeekToggles.push(toggle)
+      } else {
+        archivedToggles.push(toggle)
+      }
+    }
+
+    if (currentWeekToggles.length > 0) {
+      setHabits((prev) => {
+        let changed = false
+        const next = prev.map((habit) => {
+          const matching = currentWeekToggles.filter(
+            (t) => String(t.habitId) === String(habit.id)
+          )
+          if (matching.length === 0) return habit
+
+          const updatedDays = { ...habit.completedDays }
+          for (const t of matching) {
+            const val = Boolean(t.completed)
+            if (updatedDays[t.dayKey] !== val) {
+              updatedDays[t.dayKey] = val
+              changed = true
+            }
+          }
+          return { ...habit, completedDays: updatedDays }
+        })
+        return changed ? next : prev
+      })
+    }
+
+    if (archivedToggles.length > 0) {
+      try {
+        const history = loadHistoryObject()
+        let historyChanged = false
+
+        for (const t of archivedToggles) {
+          const weekMondayISO = toISODate(getMondayOf(t.dateISO + 'T00:00:00'))
+          const entry = history[weekMondayISO]
+          if (!entry || !Array.isArray(entry.habits)) continue
+
+          entry.habits = entry.habits.map((h) => {
+            if (String(h.id) !== String(t.habitId)) return h
+            historyChanged = true
+            return {
+              ...h,
+              completedDays: {
+                ...h.completedDays,
+                [t.dayKey]: Boolean(t.completed),
+              },
+            }
+          })
+        }
+
+        if (historyChanged) {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(history))
+          window.dispatchEvent(new Event('habitHistoryUpdated'))
+        }
+      } catch {
+        // ignore storage write errors
+      }
+    }
+  }, [activeWeekStart])
+
+  return useMemo(() => ({
     habits,
     toggleDay,
     addHabit,
     deleteHabit,
     updateHabitGoal,
     reorderHabits,
+    applyWidgetToggles,
     activeWeekStart,
-  }
+  }), [habits, toggleDay, addHabit, deleteHabit, updateHabitGoal, reorderHabits, applyWidgetToggles, activeWeekStart])
 }

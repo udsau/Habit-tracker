@@ -13,19 +13,19 @@ export default function OnboardingScreen({ onCreateAccount }) {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6 font-sans">
-      <div className="w-full max-w-md bg-surface rounded-2xl p-8 shadow-2xl border border-white/5 flex flex-col gap-6">
+    <div className="min-h-screen flex items-center justify-center p-6 font-sans">
+      <div className="w-full max-w-md card-3d rounded-2xl p-8 flex flex-col gap-6">
         {/* Brand icon / logo */}
-        <div className="w-12 h-12 rounded-xl bg-accent/20 flex items-center justify-center text-accent">
+        <div className="icon-well-3d w-12 h-12 rounded-xl flex items-center justify-center">
           <Sparkles size={24} strokeWidth={2.2} />
         </div>
 
         {/* Headings */}
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
+          <h1 className="text-2xl font-bold text-[var(--color-text-main)] tracking-tight heading-shadow">
             Welcome to Habit Tracker
           </h1>
-          <p className="text-muted text-sm mt-1">
+          <p className="text-[var(--color-text-muted)] text-sm mt-1">
             Let's get you set up. What should we call you?
           </p>
         </div>
@@ -33,7 +33,7 @@ export default function OnboardingScreen({ onCreateAccount }) {
         {/* Input Form */}
         <form onSubmit={handleSubmit} className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="userName" className="text-xs font-semibold uppercase tracking-wider text-muted">
+            <label htmlFor="userName" className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-muted)]">
               Your Name
             </label>
             <input
@@ -43,9 +43,9 @@ export default function OnboardingScreen({ onCreateAccount }) {
               placeholder="e.g. Alex"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full bg-background rounded-xl px-4 py-3 text-white placeholder:text-muted/60
-                         border border-white/10 outline-none focus:border-accent focus:ring-1 focus:ring-accent
-                         transition-all text-base"
+              className="w-full well-3d rounded-xl px-4 py-3 text-[var(--color-text-main)] placeholder:text-[var(--color-text-muted)]/60
+                         outline-none focus:border-[var(--color-primary)] focus:ring-1 focus:ring-[var(--color-primary)]
+                         transition-colors duration-150 text-base"
             />
           </div>
 
@@ -54,10 +54,10 @@ export default function OnboardingScreen({ onCreateAccount }) {
             disabled={!isValid}
             className={`
               mt-2 w-full py-3.5 px-5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2
-              transition-all duration-200 shadow-lg
+              transition-[transform,opacity] duration-150
               ${isValid
-                ? 'bg-accent hover:bg-accent/90 text-white cursor-pointer shadow-accent/20'
-                : 'bg-white/5 text-muted/40 cursor-not-allowed border border-white/5 shadow-none'
+                ? 'btn-3d-accent text-on-accent cursor-pointer'
+                : 'bg-[var(--color-primary-soft)]/60 text-[var(--color-text-muted)] cursor-not-allowed border border-[var(--color-border)] shadow-none'
               }
             `}
           >

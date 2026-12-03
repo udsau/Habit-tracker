@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { memo, useState, useEffect } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, X, Check } from 'lucide-react'
@@ -6,7 +6,7 @@ import { getWeeklyProgress, canToggleDay } from '../utils/habitMath'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-export default function HabitRow({
+function HabitRow({
   habit,
   onToggleDay,
   onDelete,
@@ -17,6 +17,7 @@ export default function HabitRow({
   referenceDate  = null,
   isDragging     = false,
   isReadOnly     = false,
+  isLast         = false,
   gridTemplateColumns,
   gridGap,
 }) {
@@ -58,20 +59,20 @@ export default function HabitRow({
     <div
       ref={setNodeRef}
       style={rowStyle}
-      className={`group grid items-center py-2 rounded-xl transition-colors outline-none focus:outline-none ${
-        isReadOnly ? '' : 'hover:bg-white/5'
+      className={`group grid items-stretch rounded-xl transition-colors outline-none focus:outline-none ${
+        isReadOnly ? '' : 'hover:bg-[var(--color-primary-soft)]/25'
       }`}
       {...(!isReadOnly ? attributes : {})}
     >
       {/* ── 1. Sticky habit name cell (with drag handle, name, and delete button) ── */}
-      <div className="sticky left-0 z-20 bg-surface group-hover:bg-[#352b4c] flex items-center gap-2 min-w-0 pr-3 py-1 border-r border-white/5 transition-colors">
+      <div className="sticky left-0 z-20 bg-[var(--color-surface)] group-hover:bg-[var(--row-hover)] flex items-center gap-2 min-w-0 pr-3 py-2.5 border-r border-[var(--color-border)]/70 transition-colors">
         {/* Drag handle */}
         {!isReadOnly && (
           <div
             {...listeners}
             className="flex items-center justify-center opacity-0 group-hover:opacity-100
                        transition-opacity cursor-grab active:cursor-grabbing
-                       text-muted hover:text-accent shrink-0"
+                       text-[var(--color-text-muted)] hover:text-[var(--color-text-main)] shrink-0"
             title="Drag to reorder"
           >
             <GripVertical size={16} strokeWidth={2} />
@@ -79,7 +80,7 @@ export default function HabitRow({
         )}
 
         {/* Name */}
-        <span className="text-white text-sm font-medium truncate flex-1" title={habit.name}>
+        <span className="text-[var(--color-text-main)] text-sm font-medium truncate flex-1" title={habit.name}>
           {habit.name}
         </span>
 
@@ -88,7 +89,7 @@ export default function HabitRow({
           <button
             onClick={() => onDelete(habit.id)}
             className="opacity-0 group-hover:opacity-100 transition-opacity
-                       text-muted hover:text-danger shrink-0 cursor-pointer p-0.5"
+                       text-[var(--color-text-muted)] hover:text-danger shrink-0 cursor-pointer p-0.5"
             title="Delete habit"
           >
             <X size={14} strokeWidth={2.5} />
@@ -103,10 +104,12 @@ export default function HabitRow({
         const isToday    = i === todayIdx
         const toggleable = !isReadOnly && date ? canToggleDay(date, accountCreatedAt, referenceDate) : false
 
+        const todayHighlight = isToday ? `bg-[var(--color-primary)]/15 ${isLast ? 'rounded-b-lg' : ''}` : ''
+
         // Days before account creation — render as blank space (no circle at all)
         if (isBeforeAccount) {
           return (
-            <div key={day} className="flex items-center justify-center z-10">
+            <div key={day} className={`flex items-center justify-center z-10 py-2 ${todayHighlight}`}>
               <div className="w-8 h-8" aria-hidden="true" />
             </div>
           )
@@ -115,14 +118,14 @@ export default function HabitRow({
         // When read-only, render static indicators
         if (isReadOnly) {
           return (
-            <div key={day} className="flex items-center justify-center z-10">
+            <div key={day} className="flex items-center justify-center z-10 py-2">
               <div
                 title={checked ? `${day} — Completed` : `${day} — Not completed`}
                 className={`
                   w-8 h-8 rounded-full border-2 flex items-center justify-center cursor-default
                   ${checked
-                    ? 'bg-accent border-accent text-white'
-                    : 'border-muted/30 text-transparent opacity-50'
+                    ? 'btn-3d-accent text-on-accent'
+                    : 'border-[var(--color-border)] text-transparent opacity-60'
                   }
                 `}
               >
@@ -143,24 +146,24 @@ export default function HabitRow({
         }
 
         return (
-          <div key={day} className="flex items-center justify-center z-10">
+          <div key={day} className={`flex items-center justify-center z-10 py-2 ${todayHighlight}`}>
             <button
               onClick={toggleable ? () => onToggleDay(habit.id, day) : undefined}
               disabled={!toggleable}
               title={toggleable ? day : `${day} — not editable`}
               className={`
                 w-8 h-8 rounded-full border-2 flex items-center justify-center
-                transition-all duration-150
+                transition-transform duration-150 active:scale-95
                 ${!toggleable
                   ? 'opacity-40 cursor-not-allowed '
                     + (checked
-                      ? 'bg-accent border-accent text-white'
-                      : 'border-muted/30 text-transparent')
+                      ? 'btn-3d-accent text-on-accent'
+                      : 'border-[var(--color-border)] text-transparent')
                   : checked
-                    ? 'bg-accent border-accent text-white cursor-pointer'
+                    ? 'btn-3d-accent text-on-accent cursor-pointer'
                     : isToday
-                      ? 'border-accent/50 text-transparent hover:border-accent cursor-pointer'
-                      : 'border-muted/40 text-transparent hover:border-accent/60 cursor-pointer'
+                      ? 'border-[var(--color-primary)]/60 bg-[var(--color-primary)]/10 text-transparent hover:border-[var(--color-primary)] shadow-[inset_0_1px_3px_rgba(0,0,0,0.08)] cursor-pointer'
+                      : 'border-[var(--color-border)] bg-[var(--color-bg)]/70 text-transparent hover:border-[var(--color-primary)] shadow-[inset_0_1px_3px_rgba(0,0,0,0.06)] cursor-pointer'
                 }
               `}
             >
@@ -181,11 +184,11 @@ export default function HabitRow({
       })}
 
       {/* ── 9. Progress ─────────────────────────────────────── */}
-      <div className="flex items-center gap-2 z-10 pl-1 min-w-0">
-        <div className="flex-1 min-w-0 h-1.5 rounded-full bg-background overflow-hidden">
+      <div className="flex items-center gap-2 z-10 pl-1 py-2 min-w-0">
+        <div className="flex-1 min-w-0 h-2 rounded-full progress-track overflow-hidden">
           <div
-            className="h-full rounded-full bg-accent transition-all duration-300"
-            style={{ width: `${percent}%` }}
+            className="w-full h-full rounded-full progress-fill origin-left transition-transform duration-250 ease-out"
+            style={{ transform: `scaleX(${percent / 100})` }}
           />
         </div>
 
@@ -193,7 +196,7 @@ export default function HabitRow({
         <div className="w-10 text-left shrink-0">
           {isEditingGoal ? (
             <div className="flex items-center gap-0.5 justify-end">
-              <span className="text-muted text-xs font-medium">{completed}/</span>
+              <span className="text-[var(--color-text-muted)] text-xs font-medium">{completed}/</span>
               <input
                 type="number"
                 min="1"
@@ -206,7 +209,7 @@ export default function HabitRow({
                   if (e.key === 'Escape') handleCancelGoal()
                 }}
                 onBlur={handleSaveGoal}
-                className="w-6 h-5 bg-background border border-accent rounded text-center text-xs text-white font-bold outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                className="w-6 h-5 bg-[var(--color-surface)] border border-[var(--color-primary)] rounded text-center text-xs text-[var(--color-text-main)] font-bold outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
               <button
                 type="button"
@@ -214,14 +217,14 @@ export default function HabitRow({
                   e.preventDefault()
                   handleSaveGoal()
                 }}
-                className="text-accent hover:text-white p-0.5"
+                className="text-[var(--color-primary)] hover:text-[var(--color-text-main)] p-0.5"
                 title="Save goal"
               >
                 <Check size={12} strokeWidth={3} />
               </button>
             </div>
           ) : (
-            <div className="group/goal relative flex items-center justify-end text-xs font-medium text-muted">
+            <div className="group/goal relative flex items-center justify-end text-xs font-medium text-[var(--color-text-muted)]">
               <span>{completed}/</span>
               <button
                 type="button"
@@ -229,8 +232,8 @@ export default function HabitRow({
                 disabled={isReadOnly || !onUpdateGoal}
                 className={`font-semibold transition-colors ${
                   !isReadOnly && onUpdateGoal
-                    ? 'text-white hover:text-accent hover:underline cursor-pointer px-0.5 rounded'
-                    : 'text-muted'
+                    ? 'text-[var(--color-text-main)] hover:text-[var(--color-primary)] hover:underline cursor-pointer px-0.5 rounded'
+                    : 'text-[var(--color-text-muted)]'
                 }`}
                 title="Target days per week — e.g. set to 5 if you only go to the gym 5x/week (click to edit)"
               >
@@ -240,9 +243,9 @@ export default function HabitRow({
               {/* Brief tooltip on hover */}
               {!isReadOnly && (
                 <div className="pointer-events-none absolute bottom-full right-0 mb-2 hidden group-hover/goal:block z-30">
-                  <div className="whitespace-nowrap rounded-lg bg-surface border border-white/10 px-2.5 py-1 text-[11px] text-white shadow-xl">
+                  <div className="whitespace-nowrap rounded-lg bg-[var(--tooltip-bg)] border border-[var(--color-border)]/40 px-2.5 py-1 text-[11px] text-white shadow-xl">
                     Target days per week — e.g. set to 5 if you only go to the gym 5x/week
-                    <span className="block text-[10px] text-accent font-medium mt-0.5">Click to edit</span>
+                    <span className="block text-[10px] text-[var(--color-primary)] font-medium mt-0.5">Click to edit</span>
                   </div>
                 </div>
               )}
@@ -253,3 +256,5 @@ export default function HabitRow({
     </div>
   )
 }
+
+export default memo(HabitRow)

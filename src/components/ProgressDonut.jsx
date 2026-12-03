@@ -1,41 +1,53 @@
+import { memo, useMemo } from 'react'
 import { PieChart, Pie, Cell } from 'recharts'
 
-const ACCENT = '#8b6fe0'
-const TRACK  = '#2f2440'  // surface
-
-export default function ProgressDonut({ percent = 0, size = 140 }) {
+function ProgressDonut({ percent = 0, size = 140 }) {
   const filled = Math.min(100, Math.max(0, percent))
-  const data = [
-    { value: filled },
-    { value: 100 - filled },
-  ]
+  const data = useMemo(
+    () => [
+      { value: filled },
+      { value: 100 - filled },
+    ],
+    [filled]
+  )
 
   return (
-    <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+    <div className="relative flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
       <PieChart width={size} height={size}>
         <Pie
           data={data}
-          cx={size / 2 - 1}
-          cy={size / 2 - 1}
+          cx="50%"
+          cy="50%"
           innerRadius={size * 0.34}
           outerRadius={size * 0.46}
           startAngle={90}
           endAngle={-270}
           dataKey="value"
           strokeWidth={0}
+          isAnimationActive={false}
         >
-          <Cell fill={ACCENT} />
-          <Cell fill={TRACK} />
+          <Cell fill="var(--color-primary)" />
+          <Cell fill="var(--color-primary-soft)" />
         </Pie>
       </PieChart>
 
       {/* Centered label */}
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span className="text-white font-bold" style={{ fontSize: size * 0.2 }}>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none select-none">
+        <span
+          className="text-[var(--color-text-main)] font-bold leading-none tabular-nums"
+          style={{ fontSize: Math.round(size * 0.21) }}
+        >
           {filled}%
         </span>
-        <span className="text-muted" style={{ fontSize: size * 0.09 }}>weekly</span>
+        <span
+          className="text-[var(--color-text-muted)] leading-none mt-1"
+          style={{ fontSize: Math.round(size * 0.095) }}
+        >
+          weekly
+        </span>
       </div>
     </div>
   )
 }
+
+export default memo(ProgressDonut)
