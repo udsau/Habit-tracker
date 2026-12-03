@@ -176,6 +176,19 @@ export default function SettingsPage({
         </div>
       </div>
 
+      {/* ── Credits Footer ───────────────────────────────── */}
+      <footer className="pt-2 pb-2 text-center text-xs text-[var(--color-text-muted)]">
+        Designed &amp; Directed by{' '}
+        <a
+          href="https://github.com/udsau"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium hover:text-[var(--color-primary)] underline underline-offset-2 transition-colors duration-150"
+        >
+          @udsau
+        </a>
+      </footer>
+
       {/* ── Confirmation Modal (solid overlay — no live backdrop-blur) ── */}
       {isModalOpen && (
         <div
