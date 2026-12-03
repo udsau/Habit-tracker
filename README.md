@@ -7,7 +7,7 @@ I built this because I wanted a straightforward way to keep up with my habits wi
 
 You can install the app directly on your Android device:
 
-**[Download APK](link)**
+**[Download APK](https://github.com/udsau/Habit-tracker/releases/download/v2.0.0/habits.apk)**
 
 Once downloaded, open the `.apk` file on your phone and install. You may need to allow installation from unknown sources if prompted.
 
@@ -36,7 +36,7 @@ One of the things I wanted to include was the ability to track habits without ha
 - **Charts & Drag-and-Drop:** Recharts, `@dnd-kit/core`, `@dnd-kit/sortable`
 - **Storage:** On-device `localStorage` and Android `SharedPreferences` (for syncing data with the home-screen widgets)
 
-## A Few Things to Know
+## Note
 
 Like my [Study Planner](https://github.com/udsau/Study-Planner), this is another little project I built primarily for myself. :]
 There's no account system or cloud backend involved. Everything is stored locally on your device, so your habit data isn't being sent to an external server. One important thing to keep in mind, though: **uninstalling the app or clearing its storage/data will erase your saved habits and progress.** There's currently no cloud backup or data recovery. I have a few more ideas for this project, so I'll probably keep adding features, making improvements, and tweaking things as I use it myself. 
